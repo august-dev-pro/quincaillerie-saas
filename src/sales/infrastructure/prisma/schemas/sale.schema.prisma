@@ -1,0 +1,14 @@
+model Sale {
+  id            String          @id @default(autoincrement())
+  clientId      String?      // Référence au client (optionnel)
+  cashierId     String       // Référence au caissier
+  date          DateTime     @default(now())
+  totalAmount   Float
+  paymentMethod String
+  paymentStatus String
+  products      ProductSold[] // Relation avec ProductSold
+  client        Supplier?    @relation(fields: [clientId], references: [id])
+  cashier       User         @relation(fields: [cashierId], references: [id])
+
+  @@map("sales") // Nom de la table dans la base de données
+}

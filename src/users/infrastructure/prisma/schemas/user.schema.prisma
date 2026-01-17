@@ -1,0 +1,32 @@
+model User {
+  id           String      @id @default(uuid())
+  email        String      @unique
+  password     String
+  firstName    String
+  lastName     String
+  role         String
+  permissions  String[]
+  tenantId     String?
+  isActive     Boolean     @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  tenant       Tenant?     @relation(fields: [tenantId], references: [id])
+
+  @@index([email])
+  @@index([tenantId])
+}
+
+model Tenant {
+  id                    String    @id @default(uuid())
+  name                  String    @unique
+  address               String
+  phone                 String
+  isActive             Boolean    @default(true)
+  subscriptionExpiresAt DateTime
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  users                User[]
+}

@@ -1,0 +1,17 @@
+model Invoice {
+  id         String   @id @default(uuid())
+  saleId     String // Lien avec la vente
+  discount   Float?   @default(0) // Réduction appliquée
+  tax        Float?   @default(0) // Taxes appliquées
+  totalNet   Float // Montant total net après réduction et taxes
+  amountPaid Float // Montant donné par le client
+  paymentMethod Float
+  change     Float // Monnaie rendue au client
+  issuedAt   DateTime @default(now()) // Date d'émission
+
+  sale   Sale    @relation(fields: [saleId], references: [id])
+  User   User?   @relation(fields: [userId], references: [id])
+  userId String?
+
+  @@map("invoices") // Nom de la table dans la base de données
+}

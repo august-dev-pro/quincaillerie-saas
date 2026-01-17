@@ -1,0 +1,290 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String                  @id @default(uuid())
+  email              String                  @unique
+  password           String
+  firstName          String
+  lastName           String
+  role               Role                    @default(TENANT_USER)
+  permissions        Permission[]
+  invoices           Invoice[] @relation
+  tenantId           String?
+  isActive           Boolean                 @default(true)
+  lastLoginAt        DateTime?
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+  requestedDeletions TenantDeletionRequest[] @relation("RequestedDeletions")
+  history            TenantHistory[]
+  createdCategories  Category[]              @relation("CategoryCreator")
+  createdProducts    Product[]               @relation("ProductCreator")
+  createdSuppliers   Supplier[]              @relation("SupplierCreator")
+  salesAsClient      Sale[]                  @relation("ClientRelation")
+  salesAsCashier     Sale[]                  @relation("CashierRelation")
+  tenant             Tenant?                 @relation(fields: [tenantId], references: [id])
+
+  @@index([email])
+  @@index([tenantId])
+  @@map("users")
+}
+
+model Tenant {
+  id                    String                  @id @default(uuid())
+  name                  String                  @unique
+  address               String
+  phone                 String
+  isActive              Boolean                 @default(true)
+  subscriptionExpiresAt DateTime
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  deletionRequests      TenantDeletionRequest[]
+  histories             TenantHistory[]
+  categories            Category[]
+  products              Product[]
+  suppliers             Supplier[]
+  users                 User[]
+  Sale                  Sale[]
+
+  @@index([name])
+  @@map("tenants")
+}
+
+model TenantHistory {
+  id         String   @id @default(uuid())
+  tenantId   String
+  userId     String
+  userRole   String
+  changeType String
+  changes    Json
+  createdAt  DateTime @default(now())
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@index([tenantId])
+  @@index([userId])
+}
+
+model TenantDeletionRequest {
+  id              String   @id @default(uuid())
+  tenantId        String
+  requestedById   String
+  requestedByRole String
+  status          String
+  approvals       Json
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  requestedBy     User     @relation("RequestedDeletions", fields: [requestedById], references: [id])
+  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([requestedById])
+  @@index([status])
+}
+
+model Product {
+  id            String            @id @default(uuid())
+  sku           String            @unique
+  name          String
+  description   String
+  purchasePrice Decimal
+  sellingPrice  Decimal
+  quantity      Int
+  minStock      Int               @default(10)
+  imageUrl      String?
+  isActive      Boolean           @default(true)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  categoryId    String
+  tenantId      String
+  createdById   String
+  deliveries    DeliveryLot[]
+  suppliers     ProductSupplier[]
+  productsSold  ProductSold[] // Relation avec ProductSold
+  category      Category          @relation(fields: [categoryId], references: [id])
+  createdBy     User              @relation("ProductCreator", fields: [createdById], references: [id])
+  tenant        Tenant            @relation(fields: [tenantId], references: [id])
+
+  @@index([sku])
+  @@index([tenantId])
+  @@index([categoryId])
+  @@index([createdById])
+  @@map("products")
+}
+
+model Category {
+  id          String     @id @default(uuid())
+  name        String
+  description String?
+  parentId    String?
+  tenantId    String
+  createdById String
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  createdBy   User       @relation("CategoryCreator", fields: [createdById], references: [id])
+  parent      Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryHierarchy")
+  tenant      Tenant     @relation(fields: [tenantId], references: [id])
+  products    Product[]
+
+  @@unique([name, tenantId])
+  @@index([tenantId])
+  @@index([createdById])
+  @@map("categories")
+}
+
+model Supplier {
+  id          String            @id @default(uuid())
+  name        String
+  email       String
+  phone       String
+  address     String
+  isActive    Boolean           @default(true)
+  tenantId    String
+  createdById String
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  deliveries  DeliveryLot[]
+  products    ProductSupplier[]
+  createdBy   User              @relation("SupplierCreator", fields: [createdById], references: [id])
+  tenant      Tenant            @relation(fields: [tenantId], references: [id])
+
+  @@unique([name, tenantId])
+  @@index([tenantId])
+  @@index([createdById])
+  @@map("suppliers")
+}
+
+model ProductSupplier {
+  productId   String
+  supplierId  String
+  supplierSku String?
+  createdAt   DateTime @default(now())
+  product     Product  @relation(fields: [productId], references: [id])
+  supplier    Supplier @relation(fields: [supplierId], references: [id])
+
+  @@id([productId, supplierId])
+  @@map("product_suppliers")
+}
+
+model DeliveryLot {
+  id            String         @id @default(uuid())
+  reference     String         @unique
+  productId     String
+  supplierId    String
+  quantity      Int
+  unitPrice     Decimal
+  status        DeliveryStatus
+  invoiceNumber String?
+  deliveryDate  DateTime
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  product       Product        @relation(fields: [productId], references: [id])
+  supplier      Supplier       @relation(fields: [supplierId], references: [id])
+
+  @@index([productId])
+  @@index([supplierId])
+  @@map("delivery_lots")
+}
+
+enum DeliveryStatus {
+  PENDING
+  PARTIAL
+  COMPLETED
+  CANCELLED
+}
+
+enum Role {
+  SUPER_ADMIN
+  TENANT_OWNER
+  TENANT_ADMIN
+  TENANT_USER
+  CUSTOMER
+}
+
+enum Permission {
+  MANAGE_USERS
+  VIEW_USERS
+  MANAGE_PRODUCTS
+  VIEW_PRODUCTS
+  MANAGE_SALES
+  VIEW_SALES
+  MANAGE_PURCHASES
+  VIEW_PURCHASES
+  VIEW_REPORTS
+  EXPORT_REPORTS
+  MANAGE_STOCK
+  VIEW_STOCK
+  MANAGE_SUPPLIERS
+  VIEW_SUPPLIERS
+  MANAGE_CATEGORIES
+  VIEW_CATEGORIES
+}
+
+model Sale {
+  id            String        @id @default(uuid())
+  tenantId      String
+  cashierId     String // Référence au caissier
+  date          DateTime      @default(now())
+  totalAmount   Float
+  saleType      SaleType      @default(CASH)
+  paymentMethod String
+  paymentStatus String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  products      ProductSold[] // Relation avec ProductSold
+  invoices      Invoice[]
+  clientId      String? // Référence au client (optionnel)
+  client        User?         @relation("ClientRelation", fields: [clientId], references: [id])
+  tenant        Tenant        @relation(fields: [tenantId], references: [id])
+  cashier       User          @relation("CashierRelation", fields: [cashierId], references: [id])
+
+  @@map("sales") // Nom de la table dans la base de données
+}
+
+enum SaleType {
+  CASH
+  CREDIT
+  INSTALLMENT
+  QUOTE // Devis non encore payé
+}
+
+
+model ProductSold {
+  id          String  @id @default(uuid())
+  productId   String
+  name        String  @default("") // Valeur par défaut vide
+  saleId      String
+  quantity    Int
+  price       Float
+  totalAmount Float   @default(0) // Valeur par défaut 0
+  sale        Sale    @relation(fields: [saleId], references: [id])
+  product     Product @relation(fields: [productId], references: [id])
+
+  @@map("products_sold") // Nom de la table dans la base de données
+}
+
+model Invoice {
+  id            String   @id @default(uuid())
+  saleId        String // Lien avec la vente
+  discount      Float?   @default(0) // Réduction appliquée
+  tax           Float?   @default(0) // Taxes appliquées
+  totalNet      Float // Montant total net après réduction et taxes
+  amountPaid    Float // Montant donné par le client
+  paymentMethod String
+  change        Float // Monnaie rendue au client
+  issuedAt      DateTime @default(now()) // Date d'émission
+
+  sale   Sale    @relation(fields: [saleId], references: [id])
+  User   User?   @relation(fields: [userId], references: [id])
+  userId String?
+
+  @@map("invoices") // Nom de la table dans la base de données
+}
